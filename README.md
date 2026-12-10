@@ -1,35 +1,24 @@
-# Flask + MongoDB + OpenAI Prompt Service
+# Flask MongoDB OpenAI Prompt API
 
-A Python Flask backend that fetches prompt templates from MongoDB, fills in user input, calls the OpenAI ChatGPT API (synchronously for single inputs and asynchronously for batches), and stores every request/response pair in MongoDB.
+This is a simple Flask backend project that reads a prompt template from MongoDB, puts the user's question into it, calls the OpenAI API, and saves every request and response into a `history` collection in MongoDB.
 
-## Project Structure
+It has two endpoints:
+- `POST /ask` for a single question
+- `POST /ask/batch` for a list of questions processed asynchronously in the same order
 
-```text
-.
-├── app.py                     # Flask app setup and entry point
-├── config.py                  # Environment configuration
-├── db.py                      # MongoDB connection and collection helpers
-├── routes.py                  # API endpoints (/ask and /ask/batch)
-├── seed.py                    # Script to insert the default prompt in MongoDB
-├── services/
-│   ├── __init__.py
-│   └── openai_service.py      # Prompt formatting and OpenAI API calls (sync & async)
-├── tests/
-│   └── test_app.py            # Automated tests (validation, DB, async ordering, errors)
-├── .env.example               # Sample environment variables
-├── requirements.txt           # Python dependencies
-└── README.md
-```
+## Folder Structure
 
-## Prerequisites
+- `app.py` - Flask app setup and server entry point
+- `config.py` - Loads environment variables from `.env`
+- `db.py` - MongoDB connection and helper functions for `prompts` and `history`
+- `routes.py` - API endpoints (`/ask` and `/ask/batch`)
+- `seed.py` - Inserts the default `Education_Prompt` into the `prompts` collection
+- `services/openai_service.py` - Builds the final prompt and handles sync/async OpenAI calls
+- `tests/test_app.py` - Unit tests for endpoints, validation, DB operations, and async ordering
 
-- Python 3.10+
-- MongoDB (local instance or MongoDB Atlas)
-- An OpenAI API key
+## Setup
 
-## Setup Instructions
-
-1. **Create and activate a virtual environment**
+1. Create and activate a virtual environment:
 
    Windows (PowerShell):
    ```powershell
@@ -43,21 +32,14 @@ A Python Flask backend that fetches prompt templates from MongoDB, fills in user
    source venv/bin/activate
    ```
 
-2. **Install dependencies**
+2. Install packages:
 
    ```bash
    pip install -r requirements.txt
    ```
 
-3. **Configure environment variables**
+3. Create a `.env` file using `.env.example` and add your MongoDB URI and OpenAI API key:
 
-   Copy `.env.example` to `.env` and fill in your credentials:
-
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-   Update `.env`:
    ```env
    MONGO_URI=mongodb://localhost:27017/
    MONGO_DB_NAME=prompt_service
@@ -69,13 +51,13 @@ A Python Flask backend that fetches prompt templates from MongoDB, fills in user
    PORT=5000
    ```
 
-4. **Seed the default prompt in MongoDB**
+4. Insert the default prompt into MongoDB:
 
    ```bash
    python seed.py
    ```
 
-   This inserts the following document into the `prompts` collection (if it does not already exist):
+   This adds the following document to the `prompts` collection:
 
    ```json
    {
@@ -84,48 +66,37 @@ A Python Flask backend that fetches prompt templates from MongoDB, fills in user
    }
    ```
 
-   *(Note: running `python app.py` also ensures this default prompt exists automatically.)*
-
-5. **Run the Flask application**
+5. Start the server:
 
    ```bash
    python app.py
    ```
 
-   The server starts at `http://localhost:5000`.
+   The app runs on `http://localhost:5000`.
 
-## API Endpoints
+## API Usage
 
-### 1. Single Input — `POST /ask`
+### 1. Single Request (`POST /ask`)
 
-Fetches `Education_Prompt` from the `prompts` collection, replaces `{{userInput}}`, calls OpenAI, saves the request/response pair in the `history` collection, and returns the AI response.
-
-**Request:**
+Request body:
 ```json
 {
     "userInput": "How much should I score in each subject to pass CA final?"
 }
 ```
 
-**Response (`200 OK`):**
+Response:
 ```json
 {
-    "response": "To pass the CA Final exam, you must score at least 40% in each individual subject and 50% in aggregate..."
+    "response": "..."
 }
 ```
 
-**Example using `curl`:**
-```bash
-curl -X POST http://localhost:5000/ask \
-  -H "Content-Type: application/json" \
-  -d "{\"userInput\": \"How much should I score in each subject to pass CA final?\"}"
-```
+### 2. Batch Request (`POST /ask/batch`)
 
-### 2. Batch Input (Async) — `POST /ask/batch`
+Processes all strings asynchronously using `asyncio.gather` and `AsyncOpenAI`, saves each pair in `history`, and returns the responses in the same order.
 
-Fetches the prompt template from MongoDB once, processes each input string concurrently using `asyncio` and `AsyncOpenAI`, saves every pair in the `history` collection, and returns responses in the exact same order as the input list.
-
-**Request:**
+Request body:
 ```json
 {
     "userInputs": [
@@ -135,26 +106,17 @@ Fetches the prompt template from MongoDB once, processes each input string concu
 }
 ```
 
-**Response (`200 OK`):**
+Response:
 ```json
 {
     "responses": [
-        "To pass the CA Final exam...",
-        "The CA Final exam is divided into two groups..."
+        "...",
+        "..."
     ]
 }
 ```
 
-**Example using `curl`:**
-```bash
-curl -X POST http://localhost:5000/ask/batch \
-  -H "Content-Type: application/json" \
-  -d "{\"userInputs\": [\"How much should I score in each subject to pass CA final?\", \"How many groups are there in CA final?\"]}"
-```
-
 ## Running Tests
-
-Run the automated test suite with `pytest`:
 
 ```bash
 pytest -v
